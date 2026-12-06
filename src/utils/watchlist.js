@@ -1,33 +1,25 @@
 import { safeGetJSON, safeSetJSON } from './storage';
+import { isSameMovie } from './movie';
 
-const CURRENT_USER_KEY = 'current_user';
+const CURRENT_USER_KEY = 'chill_user';
+const LEGACY_USER_KEY = 'current_user';
 const USERS_LIST_KEY = 'users_list';
 
-export const getCurrentUser = () => safeGetJSON(CURRENT_USER_KEY);
+export const getCurrentUser = () =>
+  safeGetJSON(CURRENT_USER_KEY) || safeGetJSON(LEGACY_USER_KEY);
 
 export const getUserWatchlist = () => {
   return getCurrentUser()?.watchlist || [];
 };
 
-export const toggleUserWatchlist = (movie) => {
+const persistWatchlist = (updatedWatchlist) => {
   const currentUser = getCurrentUser();
-  if (!currentUser) {
-    alert('Silakan login terlebih dahulu!');
-    return [];
-  }
+  if (!currentUser) return updatedWatchlist;
 
-  const currentWatchlist = currentUser.watchlist || [];
-  const isExist = currentWatchlist.some((item) => item.id === movie.id);
-
-  const updatedWatchlist = isExist
-    ? currentWatchlist.filter((item) => item.id !== movie.id)
-    : [...currentWatchlist, movie];
-
-  // 1. Update sesi user aktif
   const updatedUser = { ...currentUser, watchlist: updatedWatchlist };
   safeSetJSON(CURRENT_USER_KEY, updatedUser);
+  localStorage.removeItem(LEGACY_USER_KEY);
 
-  // 2. Sync ke array users_list utama
   const usersList = safeGetJSON(USERS_LIST_KEY, []) || [];
   const updatedUsersList = usersList.map((user) =>
     user.email === updatedUser.email ? updatedUser : user,
@@ -35,4 +27,33 @@ export const toggleUserWatchlist = (movie) => {
   safeSetJSON(USERS_LIST_KEY, updatedUsersList);
 
   return updatedWatchlist;
+};
+
+export const setUserWatchlistItem = (movie, shouldExist) => {
+  const currentWatchlist = getUserWatchlist();
+  const exists = currentWatchlist.some((item) => isSameMovie(item, movie));
+
+  let updatedWatchlist;
+  if (shouldExist && !exists) {
+    updatedWatchlist = [...currentWatchlist, movie];
+  } else if (!shouldExist && exists) {
+    updatedWatchlist = currentWatchlist.filter(
+      (item) => !isSameMovie(item, movie),
+    );
+  } else {
+    updatedWatchlist = currentWatchlist;
+  }
+
+  return persistWatchlist(updatedWatchlist);
+};
+
+export const toggleUserWatchlist = (movie) => {
+  const currentWatchlist = getUserWatchlist();
+  const isExist = currentWatchlist.some((item) => isSameMovie(item, movie));
+
+  const updatedWatchlist = isExist
+    ? currentWatchlist.filter((item) => !isSameMovie(item, movie))
+    : [...currentWatchlist, movie];
+
+  return persistWatchlist(updatedWatchlist);
 };

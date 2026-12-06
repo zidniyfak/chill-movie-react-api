@@ -1,15 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux';
 import Footer from '../components/layout/Footer';
 import Navbar from '../components/layout/Navbar';
 import avatar from '../assets/images/avatars/avatar-profile.png';
 import MovieCard from '../components/movie/MovieCard';
-import { useWatchlist } from '../hooks/useWatchlist';
+import { fetchWatchlist, fetchUserProfile, addWatchlist, removeWatchlist, syncWatchlistLocal } from '../store/movieSlice';
+import { setAuthUser } from '../store/authSlice';
 import { getCurrentUser } from '../utils/watchlist';
+import { getContentId, isSameMovie } from '../utils/movie';
 import { safeGetJSON, safeSetJSON } from '../utils/storage';
 
 const Profile = () => {
-  // 1. Read Data User dari LocalStorage (Lazy Initialization)
+  const dispatch = useDispatch();
+  const { user, myList, isLoadingWatchlist } = useSelector((state) => state.movie);
+
   const [formData, setFormData] = useState(() => {
     const parsedUser = getCurrentUser();
     if (parsedUser) {
@@ -22,19 +27,25 @@ const Profile = () => {
     return { username: '', email: '', password: '' };
   });
 
-  // 2. Watchlist user via custom hook (lazy init, tanpa useEffect)
-  const { watchlist: watchList, toggleWatchlist } = useWatchlist();
-
-  // Status langganan user
-  const currentUser = getCurrentUser();
-  const isSubscribed = Boolean(currentUser?.isSubscribed);
-
-  // State mode edit & notifikasi
   const [isEditingName, setIsEditingName] = useState(false);
   const [isEditingPassword, setIsEditingPassword] = useState(false);
   const [message, setMessage] = useState('');
 
-  // Handler Input Form Text
+  useEffect(() => {
+    dispatch(fetchWatchlist());
+    const currentUser = getCurrentUser();
+    if (currentUser?.id && !user) {
+      dispatch(fetchUserProfile(currentUser.id));
+    }
+  }, [dispatch, user]);
+
+  const displayUser = user || getCurrentUser();
+  const isSubscribed = Boolean(displayUser?.isSubscribed);
+  const watchList = myList.map((item) => ({
+    ...item,
+    id: getContentId(item) ?? item.id,
+  }));
+
   const handleChange = (e) => {
     const { id, value } = e.target;
     setFormData((prev) => ({
@@ -43,7 +54,6 @@ const Profile = () => {
     }));
   };
 
-  // Handler Submit Form Profil (Update User Profile)
   const handleSubmit = (e) => {
     e.preventDefault();
 
@@ -56,8 +66,8 @@ const Profile = () => {
       password: formData.password,
     };
 
-    // Update Sesi Aktif & Users List Utama
-    safeSetJSON('current_user', updatedUser);
+    safeSetJSON('chill_user', updatedUser);
+    dispatch(setAuthUser(updatedUser));
     const usersList = safeGetJSON('users_list', []) || [];
     const updatedUsersList = usersList.map((user) =>
       user.email === updatedUser.email ? updatedUser : user,
@@ -70,8 +80,24 @@ const Profile = () => {
     setTimeout(() => setMessage(''), 3000);
   };
 
-  // 3. Handler Toggle Watchlist Dinamis (Tambah / Hapus Film dari Profil)
-  const handleToggleWatchlist = toggleWatchlist;
+  const handleToggleWatchlist = async (movie) => {
+    const isInWatchlist = myList.some((item) => isSameMovie(item, movie));
+
+    try {
+      if (isInWatchlist) {
+        const listItem = myList.find((item) => isSameMovie(item, movie));
+        if (listItem) {
+          await dispatch(removeWatchlist(listItem.id)).unwrap();
+        }
+        dispatch(syncWatchlistLocal({ movie, exists: false }));
+      } else {
+        await dispatch(addWatchlist(movie)).unwrap();
+        dispatch(syncWatchlistLocal({ movie, exists: true }));
+      }
+    } catch (err) {
+      console.error('[Profile] Watchlist error:', err);
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[#181A1C] text-white">
@@ -234,7 +260,7 @@ const Profile = () => {
                 <div className="flex-1 space-y-2">
                   <h2 className="text-base leading-snug font-bold">
                     {isSubscribed
-                      ? `Anda berlangganan ${currentUser.subscriptionPlan || ''}`
+                      ? `Anda berlangganan ${displayUser?.subscriptionPlan || ''}`
                       : 'Saat ini anda belum berlangganan'}
                   </h2>
                   <p className="text-xs leading-relaxed text-gray-300">
@@ -261,7 +287,6 @@ const Profile = () => {
             <h2 id="mylist-heading" className="text-xl font-bold">
               Daftar Saya
             </h2>
-            {/* Mengarahkan langsung ke halaman MyList.jsx */}
             <Link
               to="/daftar-saya"
               className="text-xs text-gray-400 transition-colors hover:text-white"
@@ -270,7 +295,11 @@ const Profile = () => {
             </Link>
           </div>
 
-          {watchList.length === 0 ? (
+          {isLoadingWatchlist ? (
+            <div className="rounded-xl border border-gray-800 bg-[#22282A] py-12 text-center text-sm text-gray-400">
+              Memuat data...
+            </div>
+          ) : watchList.length === 0 ? (
             <div className="rounded-xl border border-gray-800 bg-[#22282A] py-12 text-center text-sm text-gray-400">
               Belum ada film di Daftar Saya.
             </div>
@@ -279,7 +308,7 @@ const Profile = () => {
               <div className="-my-16 flex scrollbar-none gap-2.5 overflow-x-auto overflow-y-visible py-20 sm:gap-4 xl:gap-5">
                 {watchList.map((movie) => (
                   <MovieCard
-                    key={movie.id}
+                    key={`${movie.media_type || movie.type}-${movie.id}`}
                     movie={movie}
                     variant="portrait"
                     popup={true}

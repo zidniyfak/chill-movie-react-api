@@ -1,65 +1,51 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux';
 
 import Navbar from '../components/layout/Navbar';
 import HeroBanner from '../components/home/HeroBanner';
 import MovieRow from '../components/movie/MovieRow';
 import Footer from '../components/layout/Footer';
-import { fetchContentsAPI } from '../services/api';
-import { movies as dummyMovies, GENRE_MASTER } from '../data/dummyMovies';
-import { useWatchlist } from '../hooks/useWatchlist';
-
-const PAGE_TITLES = {
-  series: 'Series',
-  film: 'Film',
-};
+import { fetchHomeData, fetchWatchlist, addWatchlist, removeWatchlist, syncWatchlistLocal } from '../store/movieSlice';
+import { movies as dummyMovies } from '../data/dummyMovies';
+import { TMDB_GENRES, isSameMovie, getMovieKey } from '../utils/movie';
 
 const BrowsePage = () => {
   const location = useLocation();
   const { genre } = useParams();
-  const { watchlist, toggleWatchlist } = useWatchlist();
+  const dispatch = useDispatch();
+  const { trending, trendingMovies, trendingSeries, topMovies, topSeries, newReleases, myList, isLoadingHome, isLoadingWatchlist } = useSelector((state) => state.movie);
 
-  const [movies, setMovies] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [selectedGenre, setSelectedGenre] = useState(null);
 
   const isSeriesPage = location.pathname.startsWith('/series');
   const isGenrePage = location.pathname.startsWith('/genre');
 
-  // GET: muat konten dari API (fallback dummy data)
   useEffect(() => {
-    let cancelled = false;
+    if (trending.length === 0 && topMovies.length === 0) {
+      dispatch(fetchHomeData());
+    }
+    if (myList.length === 0) {
+      dispatch(fetchWatchlist());
+    }
+  }, [dispatch, trending.length, topMovies.length, myList.length]);
 
-    const loadContents = async () => {
-      try {
-        const contents = await fetchContentsAPI();
-        if (!cancelled) {
-          setMovies(Array.isArray(contents) && contents.length > 0 ? contents : dummyMovies);
-        }
-      } catch (err) {
-        console.error('[BrowsePage] GET gagal:', err);
-        if (!cancelled) setMovies(dummyMovies);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    loadContents();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const allMovies = useMemo(() => {
+    const combined = [...trending, ...topMovies, ...topSeries, ...newReleases];
+    const unique = Array.from(new Map(combined.map((m) => [getMovieKey(m), m])).values());
+    return unique.length > 0 ? unique : dummyMovies;
+  }, [trending, topMovies, topSeries, newReleases]);
 
   const genreId = useMemo(() => {
     if (!genre) return null;
-    const entry = Object.entries(GENRE_MASTER).find(
-      ([, name]) => name.toLowerCase() === genre.toLowerCase(),
+    const entry = TMDB_GENRES.find(
+      (g) => g.name.toLowerCase() === decodeURIComponent(genre).toLowerCase(),
     );
-    return entry ? Number(entry[0]) : null;
+    return entry ? entry.id : null;
   }, [genre]);
 
   const filteredMovies = useMemo(() => {
-    let result = movies;
+    let result = allMovies;
 
     if (isSeriesPage) {
       result = result.filter((movie) => movie.type === 'series');
@@ -71,35 +57,48 @@ const BrowsePage = () => {
       result = result.filter((movie) => {
         const ids = movie.genre_ids || [];
         const names = movie.genres || [];
+        const genreName = TMDB_GENRES.find((g) => g.id === genreId)?.name;
         return (
           ids.includes(genreId) ||
-          names.some((name) => name.toLowerCase() === genre.toLowerCase())
+          (genreName && names.some((name) => name.toLowerCase() === genreName.toLowerCase()))
         );
       });
-      // Fallback: jika tidak ada yang cocok, tampilkan semua tipe tersebut
       if (result.length === 0) {
-        result = movies.filter((movie) =>
+        result = allMovies.filter((movie) =>
           isSeriesPage ? movie.type === 'series' : movie.type !== 'series',
         );
       }
     }
 
-    // Filter genre dropdown
     if (selectedGenre) {
       result = result.filter((movie) => {
         const ids = movie.genre_ids || [];
         const names = movie.genres || [];
+        const genreName = TMDB_GENRES.find((g) => g.id === selectedGenre)?.name;
         return (
           ids.includes(selectedGenre) ||
-          names.some((name) => name.toLowerCase() === GENRE_MASTER[selectedGenre]?.toLowerCase())
+          (genreName && names.some((name) => name.toLowerCase() === genreName.toLowerCase()))
         );
       });
     }
 
     return result;
-  }, [movies, isSeriesPage, isGenrePage, genreId, genre, selectedGenre]);
+  }, [allMovies, isSeriesPage, isGenrePage, genreId, selectedGenre]);
 
   const trendingMovie = filteredMovies.filter((movie) => movie.isTrending);
+  const trendingRowSource = isSeriesPage
+    ? trendingSeries.length > 0
+      ? trendingSeries
+      : trending.filter((m) => m.type === 'series' || m.media_type === 'tv')
+    : trendingMovies.length > 0
+      ? trendingMovies
+      : trending.filter((m) => m.type !== 'series' && m.media_type !== 'tv');
+  const trendingRow = trendingRowSource.filter((movie) =>
+    isSeriesPage
+      ? movie.type === 'series' || movie.media_type === 'tv'
+      : movie.type !== 'series' && movie.media_type !== 'tv',
+  );
+  const trendingRowTitle = isSeriesPage ? 'Series Trending' : 'Film Trending';
   const top10Movie = [...filteredMovies]
     .sort((a, b) => (b.rating || 0) - (a.rating || 0))
     .slice(0, 10);
@@ -110,22 +109,35 @@ const BrowsePage = () => {
     continueWatching.length > 0 ? continueWatching : filteredMovies;
   const newReleaseMovies = newRelease.length > 0 ? newRelease : filteredMovies;
 
-  // Pilih film untuk banner: prioritas trending, jika tidak ada pakai film pertama
   const featuredMovie =
     trendingMovie.length > 0 ? trendingMovie[0] : filteredMovies[0] || null;
 
-  const handleToggleWatchlist = toggleWatchlist;
+  const handleToggleWatchlist = async (movie) => {
+    const isInWatchlist = myList.some((item) => isSameMovie(item, movie));
 
-  const title = isGenrePage
-    ? `Genre: ${genre}`
-    : PAGE_TITLES[location.pathname.replace('/', '')] || 'Jelajahi';
+    try {
+      if (isInWatchlist) {
+        const listItem = myList.find((item) => isSameMovie(item, movie));
+        if (listItem) {
+          await dispatch(removeWatchlist(listItem.id)).unwrap();
+        }
+        dispatch(syncWatchlistLocal({ movie, exists: false }));
+      } else {
+        await dispatch(addWatchlist(movie)).unwrap();
+        dispatch(syncWatchlistLocal({ movie, exists: true }));
+      }
+    } catch (err) {
+      console.error('[BrowsePage] Watchlist API error:', err);
+    }
+  };
 
   const handleGenreChange = (e) => {
     const value = e.target.value;
     setSelectedGenre(value ? Number(value) : null);
   };
 
-  const genreOptions = Object.entries(GENRE_MASTER);
+  const genreOptions = TMDB_GENRES;
+  const isLoading = isLoadingHome || isLoadingWatchlist;
 
   return (
     <div className="min-h-screen">
@@ -139,9 +151,21 @@ const BrowsePage = () => {
         />
 
         {isLoading ? (
-          <p className="px-5 py-10 text-center text-gray-400 md:px-20">
-            Memuat data...
-          </p>
+          <div className="flex flex-col gap-5">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="px-5 md:px-20">
+                <div className="mb-3 h-6 w-48 animate-pulse rounded bg-gray-800" />
+                <div className="flex gap-4 overflow-hidden">
+                  {[...Array(5)].map((_, j) => (
+                    <div
+                      key={j}
+                      className="h-40 w-28 shrink-0 animate-pulse rounded-lg bg-gray-800 sm:h-48 sm:w-32"
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : filteredMovies.length === 0 ? (
           <p className="px-5 py-10 text-center text-gray-400 md:px-20">
             Tidak ada konten ditemukan.
@@ -152,28 +176,28 @@ const BrowsePage = () => {
               title="Melanjutkan Tonton Film"
               movies={continueWatchingMovies}
               variant="landscape"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
             <MovieRow
               title="Top Rating Film dan Series Hari Ini"
               movies={top10Movie}
               variant="portrait"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
             <MovieRow
-              title="Film Trending"
-              movies={trendingMovie}
+              title={trendingRowTitle}
+              movies={trendingRow.length > 0 ? trendingRow : trendingMovie}
               variant="portrait"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
             <MovieRow
               title="Rilis Baru"
               movies={newReleaseMovies}
               variant="portrait"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
           </>

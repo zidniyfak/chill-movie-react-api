@@ -1,11 +1,9 @@
 import { useCallback, useState } from 'react';
 import MovieDetailModal from '../components/movie/MovieDetailModal';
-import { useWatchlist } from '../hooks/useWatchlist';
 import MovieModalContext from './modalContext';
 
 const MovieModalProvider = ({ children }) => {
   const [selectedMovie, setSelectedMovie] = useState(null);
-  const { watchlist, toggleWatchlist } = useWatchlist();
 
   const openMovieDetail = useCallback((movie) => {
     if (movie) setSelectedMovie(movie);
@@ -21,12 +19,7 @@ const MovieModalProvider = ({ children }) => {
     >
       {children}
       {selectedMovie && (
-        <MovieDetailModal
-          movie={selectedMovie}
-          watchlist={watchlist}
-          onToggleWatchlist={toggleWatchlist}
-          onClose={closeMovieDetail}
-        />
+        <MovieDetailModal movie={selectedMovie} onClose={closeMovieDetail} />
       )}
     </MovieModalContext.Provider>
   );

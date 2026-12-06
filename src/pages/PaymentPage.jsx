@@ -1,42 +1,59 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { MdCheckCircle } from 'react-icons/md';
 
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
+import PlanSummaryCard from '../components/payment/PlanSummaryCard';
+import { createTransaction } from '../services/paymentService';
 import { getCurrentUser } from '../utils/watchlist';
-import { safeGetJSON, safeSetJSON } from '../utils/storage';
 
 const ADMIN_FEE = 3000;
+
+const PAYMENT_METHODS = [
+  {
+    id: 'credit-card',
+    label: 'Kartu Debit/Kredit',
+    type: 'card',
+    logos: ['VISA', 'Mastercard', 'JCB', 'Amex'],
+  },
+  {
+    id: 'bca',
+    label: 'BCA Virtual Account',
+    type: 'va',
+    logos: ['BCA'],
+  },
+];
 
 const VOUCHERS = {
   CHILL10: 0.1,
   HEMAT20: 0.2,
 };
 
-const PAYMENT_METHODS = [
-  { id: 'kartu', name: 'Kartu Debit/Kredit', desc: 'Visa, Mastercard, JCB' },
-  { id: 'bca-va', name: 'BCA Virtual Account', desc: 'Bayar via ATM / mobile banking' },
-];
-
 const formatRupiah = (value) => `Rp${value.toLocaleString('id-ID')}`;
 
 const PaymentPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useSelector((state) => state.movie);
   const plan = location.state?.plan || {
     id: 'individual',
     name: 'Individual',
     price: 49900,
-    period: 'bln',
+    accounts: '1 Akun',
+    features: ['Tidak ada iklan', 'Kualitas 720p', 'Download konten pilihan'],
   };
 
-  const [paymentMethod, setPaymentMethod] = useState('kartu');
+  const [selectedMethodId, setSelectedMethodId] = useState('credit-card');
   const [voucherCode, setVoucherCode] = useState('');
+  const [appliedVoucherCode, setAppliedVoucherCode] = useState('');
   const [appliedVoucher, setAppliedVoucher] = useState(null);
   const [voucherError, setVoucherError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+
+  const selectedMethod =
+    PAYMENT_METHODS.find((m) => m.id === selectedMethodId) || PAYMENT_METHODS[0];
 
   const discount = useMemo(() => {
     if (!appliedVoucher) return 0;
@@ -50,137 +67,127 @@ const PaymentPage = () => {
     if (!code) {
       setVoucherError('Masukkan kode voucher');
       setAppliedVoucher(null);
+      setAppliedVoucherCode('');
       return;
     }
     if (VOUCHERS[code]) {
       setAppliedVoucher(VOUCHERS[code]);
+      setAppliedVoucherCode(code);
       setVoucherError('');
     } else {
       setAppliedVoucher(null);
+      setAppliedVoucherCode('');
       setVoucherError('Kode voucher tidak valid');
     }
   };
 
-  const handlePayment = () => {
+  const handleProceedToPayment = async () => {
     setIsProcessing(true);
-
-    setTimeout(() => {
-      // Update status langganan user di localStorage
-      const activeUser = getCurrentUser();
-      if (activeUser) {
-        const updatedUser = {
-          ...activeUser,
-          isSubscribed: true,
-          subscriptionPlan: plan.name,
-          subscriptionPrice: plan.price,
-        };
-        safeSetJSON('current_user', updatedUser);
-
-        const usersList = safeGetJSON('users_list', []) || [];
-        safeSetJSON(
-          'users_list',
-          usersList.map((user) =>
-            user.email === updatedUser.email ? updatedUser : user,
-          ),
-        );
-      }
-
+    try {
+      const displayUser = user || getCurrentUser();
+      const transaction = await createTransaction({
+        plan,
+        user: displayUser,
+        paymentMethod: selectedMethod,
+        voucherCode: appliedVoucherCode || null,
+        discount,
+      });
+      navigate(`/payment/detail/${transaction.id}`);
+    } catch (error) {
+      console.error('[PaymentPage] Failed to create transaction:', error);
       setIsProcessing(false);
-      setIsSuccess(true);
-      setTimeout(() => navigate('/profile'), 2000);
-    }, 1200);
+    }
   };
 
-  if (isSuccess) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#181A1C] px-4 text-center text-white">
-        <MdCheckCircle className="h-16 w-16 text-green-500" />
-        <h1 className="text-2xl font-bold">Pembayaran Berhasil!</h1>
-        <p className="text-sm text-gray-400">
-          Paket {plan.name} Anda sudah aktif. Mengalihkan ke halaman profil...
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex min-h-screen flex-col bg-[#181A1C] text-white">
+    <div className="min-h-screen bg-zinc-900 text-white">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-8 md:px-8">
-        <h1 className="mb-8 text-2xl font-bold md:text-3xl">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8">
+        <h1 className="mb-8 text-2xl font-bold sm:text-3xl">
           Ringkasan Pembayaran
         </h1>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Kiri: Ringkasan Paket */}
-          <section className="rounded-2xl border border-gray-800 bg-[#22282A] p-6">
-            <h2 className="mb-4 text-lg font-bold">Paket Dipilih</h2>
-            <div className="flex items-center justify-between rounded-xl bg-[#181A1C] p-4">
-              <div>
-                <h3 className="font-bold">{plan.name}</h3>
-                <p className="text-xs text-gray-400">
-                  Langganan bulanan • {plan.period}
-                </p>
-              </div>
-              <p className="text-lg font-extrabold text-primary-300">
-                {formatRupiah(plan.price)}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/langganan')}
-              className="mt-4 text-xs text-primary-300 hover:underline"
-            >
-              Ganti Paket
-            </button>
-          </section>
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+          {/* Kolom Kiri: Kartu Paket Pilihan */}
+          <div className="lg:col-span-4">
+            <PlanSummaryCard plan={plan} />
+          </div>
 
-          {/* Kanan: Metode Bayar + Voucher + Ringkasan */}
-          <div className="flex flex-col gap-6">
-            <section className="rounded-2xl border border-gray-800 bg-[#22282A] p-6">
-              <h2 className="mb-4 text-lg font-bold">Metode Pembayaran</h2>
-              <div className="flex flex-col gap-3">
-                {PAYMENT_METHODS.map((method) => (
-                  <label
-                    key={method.id}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition ${
-                      paymentMethod === method.id
-                        ? 'border-primary-300 bg-primary-300/10'
-                        : 'border-gray-700 hover:border-gray-500'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="payment-method"
-                      value={method.id}
-                      checked={paymentMethod === method.id}
-                      onChange={() => setPaymentMethod(method.id)}
-                      className="accent-primary-300"
-                    />
-                    <div>
-                      <p className="text-sm font-bold">{method.name}</p>
-                      <p className="text-xs text-gray-400">{method.desc}</p>
-                    </div>
-                  </label>
-                ))}
+          {/* Kolom Kanan: Formulir Transaksi */}
+          <div className="lg:col-span-8">
+            {/* Metode Pembayaran */}
+            <section>
+              <h3 className="mb-3 text-sm font-semibold text-zinc-200">
+                Metode Pembayaran
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {PAYMENT_METHODS.map((method) => {
+                  const isSelected = selectedMethodId === method.id;
+                  return (
+                    <label
+                      key={method.id}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border bg-zinc-900/60 p-3 transition ${
+                        isSelected
+                          ? 'border-blue-500'
+                          : 'border-zinc-700 hover:border-zinc-500'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="payment-method"
+                        value={method.id}
+                        checked={isSelected}
+                        onChange={() => setSelectedMethodId(method.id)}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                          isSelected ? 'border-blue-500' : 'border-zinc-500'
+                        }`}
+                      >
+                        {isSelected && (
+                          <span className="h-2 w-2 rounded-full bg-blue-500" />
+                        )}
+                      </span>
+                      <div className="flex flex-1 items-center justify-between gap-2">
+                        <span className="text-sm font-semibold">
+                          {method.label}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          {method.logos.map((logo) => (
+                            <span
+                              key={logo}
+                              className="rounded bg-zinc-800 px-1.5 py-0.5 text-[9px] font-bold text-zinc-300"
+                            >
+                              {logo}
+                            </span>
+                          ))}
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
               </div>
             </section>
 
-            <section className="rounded-2xl border border-gray-800 bg-[#22282A] p-6">
-              <h2 className="mb-4 text-lg font-bold">Voucher</h2>
+            {/* Kode Voucher */}
+            <section className="mt-6">
+              <h3 className="mb-3 text-sm font-semibold text-zinc-200">
+                Kode Voucher (Jika ada)
+              </h3>
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={voucherCode}
                   onChange={(e) => setVoucherCode(e.target.value)}
                   placeholder="Masukkan kode voucher"
-                  className="w-full rounded-lg border border-gray-700 bg-[#181A1C] px-4 py-2.5 text-sm outline-none focus:border-primary-300"
+                  className="flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-white outline-none focus:border-blue-500"
                 />
                 <button
                   type="button"
                   onClick={handleApplyVoucher}
-                  className="shrink-0 rounded-lg bg-primary-300 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-400"
+                  className="cursor-pointer rounded-full bg-zinc-800 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-700"
                 >
                   Gunakan
                 </button>
@@ -189,44 +196,50 @@ const PaymentPage = () => {
                 <p className="mt-2 text-xs text-red-400">{voucherError}</p>
               )}
               {appliedVoucher && (
-                <p className="mt-2 text-xs text-green-400">
-                  Voucher berhasil digunakan ({Math.round(appliedVoucher * 100)}% diskon)
+                <p className="mt-2 text-xs text-emerald-400">
+                  Voucher berhasil digunakan (
+                  {Math.round(appliedVoucher * 100)}% diskon)
                 </p>
               )}
             </section>
 
-            <section className="rounded-2xl border border-gray-800 bg-[#22282A] p-6">
-              <h2 className="mb-4 text-lg font-bold">Ringkasan Transaksi</h2>
+            {/* Ringkasan Transaksi */}
+            <section className="mt-6">
+              <h3 className="mb-3 text-sm font-semibold text-zinc-200">
+                Ringkasan Transaksi
+              </h3>
               <dl className="space-y-2 text-sm">
-                <div className="flex justify-between text-gray-300">
-                  <dt>Harga Paket</dt>
+                <div className="flex justify-between text-zinc-300">
+                  <dt>Paket Premium {plan.name}</dt>
                   <dd>{formatRupiah(plan.price)}</dd>
                 </div>
                 {discount > 0 && (
-                  <div className="flex justify-between text-green-400">
+                  <div className="flex justify-between text-emerald-400">
                     <dt>Diskon Voucher</dt>
                     <dd>-{formatRupiah(discount)}</dd>
                   </div>
                 )}
-                <div className="flex justify-between text-gray-300">
+                <div className="flex justify-between text-zinc-300">
                   <dt>Biaya Admin</dt>
                   <dd>{formatRupiah(ADMIN_FEE)}</dd>
                 </div>
-                <div className="mt-3 flex justify-between border-t border-gray-700 pt-3 text-base font-bold">
+                <div className="mt-3 flex justify-between border-t border-zinc-700 pt-3 text-base font-bold text-white">
                   <dt>Total Pembayaran</dt>
-                  <dd className="text-primary-300">{formatRupiah(total)}</dd>
+                  <dd>{formatRupiah(total)}</dd>
                 </div>
               </dl>
-
-              <button
-                type="button"
-                onClick={handlePayment}
-                disabled={isProcessing}
-                className="mt-6 w-full rounded-full bg-primary-300 py-3 text-sm font-bold text-white transition hover:bg-primary-400 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isProcessing ? 'Memproses...' : `Bayar ${formatRupiah(total)}`}
-              </button>
             </section>
+
+            {/* Tombol Bayar */}
+            <button
+              type="button"
+              onClick={handleProceedToPayment}
+              disabled={isProcessing}
+              className="mt-6 flex cursor-pointer items-center gap-2 rounded-full bg-blue-800 px-8 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isProcessing ? 'Memproses...' : 'Bayar'}
+              <MdCheckCircle className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </main>

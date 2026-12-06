@@ -1,18 +1,23 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 
 import Button from '../common/Button';
 import Input from '../common/Input';
 import GoogleIcon from '../icons/GoogleIcon';
-import { safeGetJSON, safeSetJSON } from '../../utils/storage';
+import { registerUser } from '../../store/authSlice';
 
 const RegisterForm = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { authLoading, authError } = useSelector((state) => state.auth);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+
+  const isSubmitting = loading || authLoading;
 
   const validateForm = () => {
     const newErrors = {};
@@ -38,50 +43,29 @@ const RegisterForm = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
 
     setLoading(true);
+    setErrors({});
 
-    setTimeout(() => {
-      // 1. Ambil daftar user yang sudah ada dari localStorage
-      const existingUsers = safeGetJSON('users_list', []) || [];
+    const newUserData = {
+      username: username.trim(),
+      email: `${username.trim().toLowerCase()}@chill.com`,
+      password,
+    };
 
-      // 2. Cek apakah username sudah digunakan
-      const isUsernameTaken = existingUsers.some(
-        (user) =>
-          (user.username || '').toLowerCase() ===
-          username.trim().toLowerCase(),
-      );
-
-      if (isUsernameTaken) {
-        setLoading(false);
-        setErrors({
-          username: 'Username sudah digunakan, pilih username lain.',
-        });
-        return;
-      }
-
-      // 3. Buat data user baru lengkap dengan default profil dan watchlist
-      const newUser = {
-        id: Date.now(),
-        username: username.trim(),
-        email: `${username.trim().toLowerCase()}@chill.com`, // Email default berbasis username
-        password: password,
-        avatar: '', // Default avatar
-        isSubscribed: false,
-        watchlist: [],
-      };
-
-      // 4. Simpan ke users_list di localStorage
-      const updatedUsers = [...existingUsers, newUser];
-      safeSetJSON('users_list', updatedUsers);
-
+    try {
+      await dispatch(registerUser(newUserData)).unwrap();
+      navigate('/', { replace: true });
+    } catch (err) {
+      setErrors({
+        username: err || 'Pendaftaran gagal. Coba lagi.',
+      });
+    } finally {
       setLoading(false);
-      alert(`Pendaftaran Berhasil! Selamat bergabung, ${newUser.username}!`);
-      navigate('/login');
-    }, 800);
+    }
   };
 
   const handleGoogleRegister = () => {
@@ -103,6 +87,9 @@ const RegisterForm = () => {
           onChange={(e) => setUsername(e.target.value)}
           required
         />
+        {authError && !errors.username && (
+          <span className="text-error-default pl-1 text-xs">{authError}</span>
+        )}
         {errors.username && (
           <span className="text-error-default pl-1 text-xs">
             {errors.username}
@@ -159,8 +146,8 @@ const RegisterForm = () => {
       </div>
 
       <div className="mt-2 flex flex-col items-center gap-2 lg:gap-3">
-        <Button type="submit" variant="outline" isFullWidth disabled={loading}>
-          {loading ? 'Memproses...' : 'Daftar'}
+        <Button type="submit" variant="outline" isFullWidth disabled={isSubmitting}>
+          {isSubmitting ? 'Memproses...' : 'Daftar'}
         </Button>
 
         <div className="text-text-light-secondary my-1 text-xs lg:text-sm">

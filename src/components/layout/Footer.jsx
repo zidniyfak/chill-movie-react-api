@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { MdKeyboardArrowRight, MdKeyboardArrowDown } from 'react-icons/md';
 
 import logoFull from '../../assets/images/brands/logo-full.png';
-import { GENRE_MASTER } from '../../data/dummyMovies';
+import { TMDB_GENRES } from '../../utils/movie';
 
 const BANTUAN = ['FAQ', 'Kontak Kami', 'Privasi', 'Syarat & Ketentuan'];
 
@@ -10,7 +11,7 @@ const Footer = () => {
   const [isGenreOpen, setIsGenreOpen] = useState(false);
   const [isBantuanOpen, setIsBantuanOpen] = useState(false);
 
-  const genres = Object.values(GENRE_MASTER);
+  const genres = TMDB_GENRES;
 
   return (
     <footer className="bg-page-header-background w-full border-t border-gray-800 px-6 py-8 text-gray-300 md:px-16 md:py-12">
@@ -51,13 +52,13 @@ const Footer = () => {
               } grid-cols-2 gap-x-6 gap-y-2.5 pt-3 pb-4 text-xs md:grid md:grid-cols-[repeat(4,max-content)] md:gap-x-8 md:pt-0 md:pb-0 md:text-sm`}
             >
               {genres.map((genre) => (
-                <li key={genre}>
-                  <a
-                    href="#"
+                <li key={genre.id}>
+                  <Link
+                    to={`/genre/${encodeURIComponent(genre.name)}`}
                     className="whitespace-nowrap text-gray-400 transition-colors hover:text-white hover:underline"
                   >
-                    {genre}
-                  </a>
+                    {genre.name}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -85,12 +86,7 @@ const Footer = () => {
             >
               {BANTUAN.map((item) => (
                 <li key={item}>
-                  <a
-                    href="#"
-                    className="text-gray-400 transition-colors hover:text-white hover:underline"
-                  >
-                    {item}
-                  </a>
+                  <span className="text-gray-400">{item}</span>
                 </li>
               ))}
             </ul>

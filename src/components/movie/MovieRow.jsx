@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { MdArrowBack, MdArrowForward } from 'react-icons/md';
-import IconButton from '../common/IconButton';
 import MovieCard from './MovieCard';
+import { getMovieKey } from '../../utils/movie';
 
 const MovieRow = ({
   title,
@@ -27,33 +27,31 @@ const MovieRow = ({
 
   return (
     <section className="flex flex-col gap-2 py-2 md:py-4">
-      {/* Title Judul menyesuaikan padding 20px (mobile) & 80px (desktop) */}
-      <h2 className="px-5 text-lg font-bold md:px-20 md:text-2xl lg:text-3xl">
+      {/* Title Judul sejajar dengan padding kontainer */}
+      <h2 className="px-4 text-lg font-bold sm:px-8 md:px-12 md:text-2xl lg:text-3xl">
         {title}
       </h2>
 
-      <div className="relative w-full">
-        {/* Tombol Arrow Prev (Kiri) - Tepat di Tepi Card */}
-        <IconButton
+      {/* Outer Wrapper: overflow-hidden agar kartu terpotong rapi di batas padding */}
+      <div className="relative w-full overflow-hidden px-4 sm:px-8 md:px-12">
+        {/* Tombol Arrow Prev (Kiri) */}
+        <button
+          type="button"
           onClick={() => handleScroll('left')}
-          className="absolute top-1/2 left-4 z-30 hidden -translate-y-1/2 md:flex md:left-8 lg:left-12"
+          className="absolute top-1/2 left-0 z-30 hidden -translate-y-1/2 cursor-pointer rounded-full border border-white/20 bg-black/70 p-2.5 text-white shadow-xl backdrop-blur-md transition-all hover:scale-110 hover:bg-black/95 sm:left-2 md:left-3 md:flex"
           aria-label="Scroll left"
         >
           <MdArrowBack className="h-4 w-4 lg:h-6 lg:w-6" />
-        </IconButton>
+        </button>
 
-        {/* 
-          Container Carousel:
-          - Mobile (px-5 / 20px padding, py-2 tanpa margin negatif gila)
-          - Desktop (md:px-20 / 80px padding, md:-my-16 md:py-20 untuk hover space)
-        */}
+        {/* Inner Scroll Container */}
         <div
           ref={rowRef}
-          className="flex scrollbar-none gap-2.5 overflow-x-auto overflow-y-visible px-5 py-2 md:-my-16 md:gap-4 md:px-20 md:py-20"
+          className="my-1 flex gap-3 overflow-x-auto py-3 scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:gap-4 sm:py-4"
         >
           {(movies || []).map((movie) => (
             <MovieCard
-              key={movie.id}
+              key={getMovieKey(movie)}
               movie={movie}
               variant={variant}
               watchlist={watchlist}
@@ -62,14 +60,15 @@ const MovieRow = ({
           ))}
         </div>
 
-        {/* Tombol Arrow Next (Kanan) - Tepat di Tepi Card */}
-        <IconButton
+        {/* Tombol Arrow Next (Kanan) */}
+        <button
+          type="button"
           onClick={() => handleScroll('right')}
-          className="absolute top-1/2 right-4 z-30 hidden -translate-y-1/2 md:flex md:right-8 lg:right-12"
+          className="absolute top-1/2 right-0 z-30 hidden -translate-y-1/2 cursor-pointer rounded-full border border-white/20 bg-black/70 p-2.5 text-white shadow-xl backdrop-blur-md transition-all hover:scale-110 hover:bg-black/95 sm:right-2 md:right-3 md:flex"
           aria-label="Scroll right"
         >
           <MdArrowForward className="h-4 w-4 lg:h-6 lg:w-6" />
-        </IconButton>
+        </button>
       </div>
     </section>
   );
