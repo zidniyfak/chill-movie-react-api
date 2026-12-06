@@ -1,10 +1,16 @@
+import { safeGetJSON, safeSetJSON } from './storage';
+
+const CURRENT_USER_KEY = 'current_user';
+const USERS_LIST_KEY = 'users_list';
+
+export const getCurrentUser = () => safeGetJSON(CURRENT_USER_KEY);
+
 export const getUserWatchlist = () => {
-  const currentUser = JSON.parse(localStorage.getItem('current_user'));
-  return currentUser?.watchlist || [];
+  return getCurrentUser()?.watchlist || [];
 };
 
 export const toggleUserWatchlist = (movie) => {
-  const currentUser = JSON.parse(localStorage.getItem('current_user'));
+  const currentUser = getCurrentUser();
   if (!currentUser) {
     alert('Silakan login terlebih dahulu!');
     return [];
@@ -19,14 +25,14 @@ export const toggleUserWatchlist = (movie) => {
 
   // 1. Update sesi user aktif
   const updatedUser = { ...currentUser, watchlist: updatedWatchlist };
-  localStorage.setItem('current_user', JSON.stringify(updatedUser));
+  safeSetJSON(CURRENT_USER_KEY, updatedUser);
 
   // 2. Sync ke array users_list utama
-  const usersList = JSON.parse(localStorage.getItem('users_list')) || [];
+  const usersList = safeGetJSON(USERS_LIST_KEY, []) || [];
   const updatedUsersList = usersList.map((user) =>
     user.email === updatedUser.email ? updatedUser : user,
   );
-  localStorage.setItem('users_list', JSON.stringify(updatedUsersList));
+  safeSetJSON(USERS_LIST_KEY, updatedUsersList);
 
   return updatedWatchlist;
 };

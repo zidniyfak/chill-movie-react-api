@@ -50,8 +50,8 @@ const Footer = () => {
                 isGenreOpen ? 'grid' : 'hidden'
               } grid-cols-2 gap-x-6 gap-y-2.5 pt-3 pb-4 text-xs md:grid md:grid-cols-[repeat(4,max-content)] md:gap-x-8 md:pt-0 md:pb-0 md:text-sm`}
             >
-              {genres.map((genre, index) => (
-                <li key={index}>
+              {genres.map((genre) => (
+                <li key={genre}>
                   <a
                     href="#"
                     className="whitespace-nowrap text-gray-400 transition-colors hover:text-white hover:underline"
@@ -83,8 +83,8 @@ const Footer = () => {
                 isBantuanOpen ? 'flex' : 'hidden'
               } flex-col gap-2.5 pt-3 pb-4 text-xs md:flex md:pt-0 md:pb-0 md:text-sm`}
             >
-              {BANTUAN.map((item, index) => (
-                <li key={index}>
+              {BANTUAN.map((item) => (
+                <li key={item}>
                   <a
                     href="#"
                     className="text-gray-400 transition-colors hover:text-white hover:underline"

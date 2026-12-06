@@ -74,8 +74,9 @@
   }
 }
 
-@layer components {
-  .auth__link {
-    @apply text-[10px] font-semibold;
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

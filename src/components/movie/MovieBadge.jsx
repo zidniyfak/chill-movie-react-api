@@ -8,6 +8,8 @@ const BADGE_VARIANTS = {
 const MovieBadge = ({ type, children }) => {
   const variantClass = BADGE_VARIANTS[type];
 
+  if (!variantClass) return null;
+
   return (
     <div>
       <span

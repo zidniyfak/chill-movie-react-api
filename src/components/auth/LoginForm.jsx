@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Button from '../common/Button';
 import Input from '../common/Input';
 import GoogleIcon from '../icons/GoogleIcon';
+import { safeGetJSON, safeSetJSON } from '../../utils/storage';
 
 const LoginForm = () => {
   const navigate = useNavigate();
@@ -34,18 +35,18 @@ const LoginForm = () => {
 
     setTimeout(() => {
       // 1. Ambil daftar user dari localStorage
-      const usersList = JSON.parse(localStorage.getItem('users_list')) || [];
+      const usersList = safeGetJSON('users_list', []) || [];
 
       // 2. Cari user yang cocok berdasarkan username (case-insensitive) dan password
       const foundUser = usersList.find(
         (u) =>
-          u.username.toLowerCase() === username.trim().toLowerCase() &&
+          (u.username || '').toLowerCase() === username.trim().toLowerCase() &&
           u.password === password,
       );
 
       if (foundUser) {
         // 3. Simpan data user yang cocok ke current_user
-        localStorage.setItem('current_user', JSON.stringify(foundUser));
+        safeSetJSON('current_user', foundUser);
         setLoading(false);
         navigate('/');
       } else {

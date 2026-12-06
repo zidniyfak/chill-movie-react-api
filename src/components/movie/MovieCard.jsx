@@ -8,6 +8,9 @@ import {
 } from 'react-icons/md';
 import MovieBadge from './MovieBadge';
 import AgeRating from '../common/AgeRating';
+import { formatDuration } from '../../utils/format';
+import { updateContentAPI } from '../../services/api';
+import { useMovieModal } from '../../hooks/useMovieModal';
 
 const CARD_VARIANTS = {
   portrait: {
@@ -34,36 +37,38 @@ const MovieCard = ({
   onToggleWatchlist,
 }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const { openMovieDetail } = useMovieModal();
+
+  if (!movie) return null;
 
   const config = CARD_VARIANTS[variant] || CARD_VARIANTS.portrait;
-  const posterPortrait = `images/posters/portrait/${movie.slug}.webp`;
-  const posterLandscape = `images/posters/landscape/${movie.slug}.webp`;
+  const posterPortrait =
+    movie.posterUrl || `images/posters/portrait/${movie.slug}.webp`;
+  const posterLandscape =
+    movie.bannerUrl || `images/posters/landscape/${movie.slug}.webp`;
   const label = BADGE_LABELS[movie.badge] || '';
 
   const isLandscape = variant === 'landscape';
   const progressPercent = ((movie.id * 17) % 50) + 35;
   const isWatchlisted = watchlist.some((item) => item.id === movie.id);
+  const durationLabel = formatDuration(movie.duration_minutes);
 
   return (
     <div
-      className={`relative shrink-0 grow-0 basis-auto ${config.style} ${
+      className={`relative shrink-0 grow-0 basis-auto cursor-pointer ${config.style} ${
         isHovered ? 'z-50' : 'z-0'
       }`}
+      onClick={() => openMovieDetail(movie)}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') openMovieDetail(movie);
+      }}
     >
       {/* Card Utama */}
-      <div
-        role="button"
-        tabIndex={0}
-        className="relative h-full w-full cursor-pointer overflow-hidden rounded-lg text-left"
-        onClick={() => alert(`Buka detail untuk: ${movie.title}`)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            alert(`Buka detail untuk: ${movie.title}`);
-          }
-        }}
-      >
+      <div className="relative h-full w-full cursor-pointer overflow-hidden rounded-lg text-left">
         <img
           src={isLandscape ? posterLandscape : posterPortrait}
           alt={movie.title}
@@ -83,14 +88,15 @@ const MovieCard = ({
           </div>
         )}
 
-        {movie.badge === 'top10' ? (
-          <MovieBadge type={movie.badge}>
-            <span>Top</span>
-            <span>10</span>
-          </MovieBadge>
-        ) : (
-          <MovieBadge type={movie.badge}>{label}</MovieBadge>
-        )}
+        {movie.badge &&
+          (movie.badge === 'top10' ? (
+            <MovieBadge type={movie.badge}>
+              <span>Top</span>
+              <span>10</span>
+            </MovieBadge>
+          ) : (
+            <MovieBadge type={movie.badge}>{label}</MovieBadge>
+          ))}
       </div>
 
       {/* Pop-up Hover HANYA MUNCUL DI DESKTOP (md:flex) untuk mencegah bug visual mobile */}
@@ -105,6 +111,7 @@ const MovieCard = ({
               ? 'pointer-events-auto scale-100 opacity-100'
               : 'pointer-events-none scale-90 opacity-0'
           }`}
+          onClick={(e) => e.stopPropagation()}
         >
           <img
             src={posterLandscape}
@@ -117,9 +124,22 @@ const MovieCard = ({
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.stopPropagation();
-                    alert(`Memutar film: ${movie.title}`);
+                    if (!movie.id) return;
+                    try {
+                      // UPDATE /contents/:id -> tandai sedang ditonton
+                      await updateContentAPI(movie.id, {
+                        ...movie,
+                        isContinueWatching: true,
+                      });
+                      console.log(
+                        '[MovieCard] UPDATE isContinueWatching Success:',
+                        movie.title,
+                      );
+                    } catch (err) {
+                      console.error('[MovieCard] UPDATE gagal:', err);
+                    }
                   }}
                   className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black transition hover:bg-gray-200"
                   aria-label="Play"
@@ -175,23 +195,28 @@ const MovieCard = ({
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
-                  <span>2j 33m</span>
+                  <span>{durationLabel || '2j 33m'}</span>
                 </div>
               </div>
             ) : (
               <div className="flex items-center gap-2.5 text-xs font-semibold">
                 <AgeRating rating={movie.age_rating} />
-                <span className="text-gray-300">2j 33m</span>
+                <span className="text-gray-300">
+                  {durationLabel || '2j 33m'}
+                </span>
               </div>
             )}
 
-            <div className="flex items-center justify-between text-xs font-medium text-gray-300">
-              <span>Fiksi Ilmiah</span>
-              <span>•</span>
-              <span>Aksi</span>
-              <span>•</span>
-              <span>Komedi</span>
-            </div>
+            {Array.isArray(movie.genres) && movie.genres.length > 0 && (
+              <div className="flex items-center justify-between text-xs font-medium text-gray-300">
+                {movie.genres.map((genre, index) => (
+                  <span key={genre} className="flex items-center gap-2">
+                    {index > 0 && <span>•</span>}
+                    <span>{genre}</span>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
