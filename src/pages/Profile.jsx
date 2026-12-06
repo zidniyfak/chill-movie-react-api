@@ -4,14 +4,15 @@ import Footer from '../components/layout/Footer';
 import Navbar from '../components/layout/Navbar';
 import avatar from '../assets/images/avatars/avatar-profile.png';
 import MovieCard from '../components/movie/MovieCard';
-import { getUserWatchlist, toggleUserWatchlist } from '../utils/watchlist';
+import { useWatchlist } from '../hooks/useWatchlist';
+import { getCurrentUser } from '../utils/watchlist';
+import { safeGetJSON, safeSetJSON } from '../utils/storage';
 
 const Profile = () => {
   // 1. Read Data User dari LocalStorage (Lazy Initialization)
   const [formData, setFormData] = useState(() => {
-    const activeUser = localStorage.getItem('current_user');
-    if (activeUser) {
-      const parsedUser = JSON.parse(activeUser);
+    const parsedUser = getCurrentUser();
+    if (parsedUser) {
       return {
         username: parsedUser.username || '',
         email: parsedUser.email || '',
@@ -21,8 +22,12 @@ const Profile = () => {
     return { username: '', email: '', password: '' };
   });
 
-  // 2. Read Data Watchlist Dinamis dari User Aktif
-  const [watchList, setWatchList] = useState(() => getUserWatchlist());
+  // 2. Watchlist user via custom hook (lazy init, tanpa useEffect)
+  const { watchlist: watchList, toggleWatchlist } = useWatchlist();
+
+  // Status langganan user
+  const currentUser = getCurrentUser();
+  const isSubscribed = Boolean(currentUser?.isSubscribed);
 
   // State mode edit & notifikasi
   const [isEditingName, setIsEditingName] = useState(false);
@@ -42,7 +47,7 @@ const Profile = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const activeUser = JSON.parse(localStorage.getItem('current_user'));
+    const activeUser = getCurrentUser();
     if (!activeUser) return;
 
     const updatedUser = {
@@ -52,12 +57,12 @@ const Profile = () => {
     };
 
     // Update Sesi Aktif & Users List Utama
-    localStorage.setItem('current_user', JSON.stringify(updatedUser));
-    const usersList = JSON.parse(localStorage.getItem('users_list')) || [];
+    safeSetJSON('current_user', updatedUser);
+    const usersList = safeGetJSON('users_list', []) || [];
     const updatedUsersList = usersList.map((user) =>
       user.email === updatedUser.email ? updatedUser : user,
     );
-    localStorage.setItem('users_list', JSON.stringify(updatedUsersList));
+    safeSetJSON('users_list', updatedUsersList);
 
     setIsEditingName(false);
     setIsEditingPassword(false);
@@ -66,10 +71,7 @@ const Profile = () => {
   };
 
   // 3. Handler Toggle Watchlist Dinamis (Tambah / Hapus Film dari Profil)
-  const handleToggleWatchlist = (movie) => {
-    const updated = toggleUserWatchlist(movie);
-    setWatchList(updated);
-  };
+  const handleToggleWatchlist = toggleWatchlist;
 
   return (
     <div className="flex min-h-screen flex-col justify-between bg-[#181A1C] text-white">
@@ -83,7 +85,7 @@ const Profile = () => {
             Profil Saya
           </h1>
 
-          <div className="desktop:gap-[80px] flex w-full flex-col-reverse items-start gap-6 lg:grid lg:grid-cols-12 lg:gap-10">
+          <div className="flex w-full flex-col-reverse items-start gap-6 lg:grid lg:grid-cols-12 lg:gap-10">
             {/* Form Tampilan Profil */}
             <form
               onSubmit={handleSubmit}
@@ -231,19 +233,22 @@ const Profile = () => {
                 </div>
                 <div className="flex-1 space-y-2">
                   <h2 className="text-base leading-snug font-bold">
-                    Saat ini anda belum berlangganan
+                    {isSubscribed
+                      ? `Anda berlangganan ${currentUser.subscriptionPlan || ''}`
+                      : 'Saat ini anda belum berlangganan'}
                   </h2>
                   <p className="text-xs leading-relaxed text-gray-300">
-                    Dapatkan Akses Tak Terbatas ke Ribuan Film dan Series
-                    Kesukaan Kamu!
+                    {isSubscribed
+                      ? 'Nikmati akses tak terbatas ke semua konten Chill.'
+                      : 'Dapatkan Akses Tak Terbatas ke Ribuan Film dan Series Kesukaan Kamu!'}
                   </p>
                   <div className="flex justify-end pt-2">
-                    <button
-                      type="button"
+                    <Link
+                      to="/langganan"
                       className="rounded-full bg-[#3D4148] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-gray-600"
                     >
-                      Mulai Berlangganan
-                    </button>
+                      {isSubscribed ? 'Kelola Langganan' : 'Mulai Berlangganan'}
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -258,7 +263,7 @@ const Profile = () => {
             </h2>
             {/* Mengarahkan langsung ke halaman MyList.jsx */}
             <Link
-              to="/mylist"
+              to="/daftar-saya"
               className="text-xs text-gray-400 transition-colors hover:text-white"
             >
               Lihat Semua

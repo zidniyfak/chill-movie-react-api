@@ -5,7 +5,7 @@ import MovieCard from './MovieCard';
 
 const MovieRow = ({
   title,
-  movies,
+  movies = [],
   variant = 'portrait',
   watchlist = [],
   onToggleWatchlist,
@@ -51,7 +51,7 @@ const MovieRow = ({
           ref={rowRef}
           className="flex scrollbar-none gap-2.5 overflow-x-auto overflow-y-visible px-5 py-2 md:-my-16 md:gap-4 md:px-20 md:py-20"
         >
-          {movies.map((movie) => (
+          {(movies || []).map((movie) => (
             <MovieCard
               key={movie.id}
               movie={movie}

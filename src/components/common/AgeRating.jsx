@@ -8,8 +8,10 @@ const VARIANTS = {
 };
 
 const AgeRating = ({ rating, variant = 'solid' }) => {
+  if (!rating) return null;
+  const variantClass = VARIANTS[variant] || VARIANTS.solid;
   return (
-    <span className={`${BASE_STYLES} ${VARIANTS[variant]}`}>{rating}</span>
+    <span className={`${BASE_STYLES} ${variantClass}`}>{rating}</span>
   );
 };
 

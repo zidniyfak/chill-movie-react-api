@@ -14,31 +14,14 @@ import {
 } from 'react-icons/md';
 
 const NAV_LINKS = [
-  {
-    name: 'Series',
-    path: '/series',
-  },
-  {
-    name: 'Film',
-    path: '/film',
-  },
-  {
-    name: 'Daftar Saya',
-    path: '/daftar-saya',
-  },
+  { name: 'Series', path: '/series' },
+  { name: 'Film', path: '/film' },
+  { name: 'Daftar Saya', path: '/daftar-saya' },
 ];
 
 const DROPDOWN_MENU = [
-  {
-    name: 'Profil Saya',
-    path: '/profile',
-    icon: MdPerson,
-  },
-  {
-    name: 'Ubah Premium',
-    path: '/favorit',
-    icon: MdStar,
-  },
+  { name: 'Profil Saya', path: '/profile', icon: MdPerson },
+  { name: 'Ubah Premium', path: '/langganan', icon: MdStar },
 ];
 
 const Navbar = () => {
@@ -47,13 +30,18 @@ const Navbar = () => {
 
   const handleLogout = () => {
     localStorage.removeItem('current_user');
+    setIsExpanded(false);
     navigate('/login');
+  };
+
+  const closeAll = () => {
+    setIsExpanded(false);
   };
 
   return (
     <nav className="flex items-center justify-between p-5 lg:px-20 lg:py-7">
       <div className="flex items-center gap-4 lg:gap-20">
-        <Link to="/" className="navbar__brand">
+        <Link to="/" className="navbar__brand" onClick={closeAll}>
           <picture>
             <source media="(min-width: 768px)" srcSet={logoFull} />
             <img
@@ -64,11 +52,14 @@ const Navbar = () => {
             />
           </picture>
         </Link>
-        <ul className="flex list-none items-center gap-4 lg:gap-20">
+
+        {/* Nav */}
+        <ul className="flex items-center gap-3 lg:gap-20">
           {NAV_LINKS.map((link) => (
             <li key={link.name}>
               <Link
                 to={link.path}
+                onClick={closeAll}
                 className="text-text-light-secondary text-xs font-medium hover:text-white lg:text-lg"
               >
                 {link.name}
@@ -78,7 +69,7 @@ const Navbar = () => {
         </ul>
       </div>
 
-      <div className="relative flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <img
           src={avatar}
           alt="Profile"
@@ -100,9 +91,9 @@ const Navbar = () => {
           )}
         </button>
 
-        {/* Dropdown */}
+        {/* Dropdown Profil */}
         {isExpanded && (
-          <div className="bg-body-background border-outline-border absolute top-6 right-0 z-999 h-auto w-30 rounded-sm border lg:top-15 lg:w-40">
+          <div className="bg-body-background border-outline-border absolute top-14 right-4 z-999 h-auto w-36 rounded-sm border lg:top-16 lg:right-20 lg:w-40">
             <ul className="list-none">
               {DROPDOWN_MENU.map((item) => {
                 const Icon = item.icon;
@@ -110,6 +101,7 @@ const Navbar = () => {
                   <li key={item.name}>
                     <Link
                       to={item.path}
+                      onClick={closeAll}
                       className="hover:bg-outline-border hover:text-primary-200 flex items-center gap-2 px-3 py-2"
                     >
                       <Icon className="h-auto w-4 lg:w-6" />
@@ -136,6 +128,7 @@ const Navbar = () => {
           </div>
         )}
       </div>
+
     </nav>
   );
 };

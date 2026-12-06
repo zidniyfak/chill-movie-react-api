@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Button from '../common/Button';
 import Input from '../common/Input';
 import GoogleIcon from '../icons/GoogleIcon';
+import { safeGetJSON, safeSetJSON } from '../../utils/storage';
 
 const RegisterForm = () => {
   const navigate = useNavigate();
@@ -45,12 +46,13 @@ const RegisterForm = () => {
 
     setTimeout(() => {
       // 1. Ambil daftar user yang sudah ada dari localStorage
-      const existingUsers =
-        JSON.parse(localStorage.getItem('users_list')) || [];
+      const existingUsers = safeGetJSON('users_list', []) || [];
 
       // 2. Cek apakah username sudah digunakan
       const isUsernameTaken = existingUsers.some(
-        (user) => user.username.toLowerCase() === username.trim().toLowerCase(),
+        (user) =>
+          (user.username || '').toLowerCase() ===
+          username.trim().toLowerCase(),
       );
 
       if (isUsernameTaken) {
@@ -74,7 +76,7 @@ const RegisterForm = () => {
 
       // 4. Simpan ke users_list di localStorage
       const updatedUsers = [...existingUsers, newUser];
-      localStorage.setItem('users_list', JSON.stringify(updatedUsers));
+      safeSetJSON('users_list', updatedUsers);
 
       setLoading(false);
       alert(`Pendaftaran Berhasil! Selamat bergabung, ${newUser.username}!`);
