@@ -1,23 +1,29 @@
 const BADGE_VARIANTS = {
-  premium: 'bg-warning-pressed  top-2 left-2 rounded-full px-1.5 py-1',
-  newEpisode: 'bg-primary-300  top-2 left-2 rounded-full px-1.5 py-1 ',
-  top10:
-    'bg-error-pressed text-white rounded-tr-sm rounded-bl-sm px-1 py-1.5 top-0 right-2 flex flex-col items-center gap-0.5',
+  premium: {
+    position: 'top-2 left-2',
+    style: 'rounded-md bg-blue-600 text-white',
+  },
+  newEpisode: {
+    position: 'top-2 left-2',
+    style: 'rounded-md bg-blue-600 text-white',
+  },
+  top10: {
+    position: 'top-0 right-0',
+    style: 'rounded-bl-lg bg-red-600 text-white',
+  },
 };
 
 const MovieBadge = ({ type, children }) => {
-  const variantClass = BADGE_VARIANTS[type];
+  const variant = BADGE_VARIANTS[type];
 
-  if (!variantClass) return null;
+  if (!variant) return null;
 
   return (
-    <div>
-      <span
-        className={`text-3xs absolute font-semibold shadow-md ${variantClass}`}
-      >
-        {children}
-      </span>
-    </div>
+    <span
+      className={`absolute z-10 px-2 py-0.5 text-[10px] font-bold shadow-md sm:text-xs ${variant.position} ${variant.style}`}
+    >
+      {children}
+    </span>
   );
 };
 

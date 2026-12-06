@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   MdDownload,
   MdBlock,
-  MdPlayCircleOutline,
+  MdMovie,
   MdHighQuality,
   MdDevices,
   MdSubtitles,
@@ -13,12 +13,12 @@ import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 
 const BENEFITS = [
-  { icon: MdDownload, title: 'Download', desc: 'Simpan film & series untuk ditonton offline' },
-  { icon: MdBlock, title: 'Tanpa Iklan', desc: 'Nikmati tontonan tanpa gangguan iklan' },
-  { icon: MdPlayCircleOutline, title: 'Tonton Semua Konten', desc: 'Akses penuh ribuan film & series' },
-  { icon: MdHighQuality, title: 'Kualitas 4K', desc: 'Streaming ultra jernih hingga 4K' },
-  { icon: MdDevices, title: 'Multi-device', desc: 'Tonton di HP, tablet, dan TV' },
-  { icon: MdSubtitles, title: 'Subtitle', desc: 'Subtitle lengkap dalam berbagai bahasa' },
+  { icon: MdDownload, title: 'Download Konten Pilihan' },
+  { icon: MdBlock, title: 'Tidak Ada Iklan' },
+  { icon: MdMovie, title: 'Tonton Semua Konten' },
+  { icon: MdHighQuality, title: 'Kualitas Maksimal Sampai Dengan 4K' },
+  { icon: MdDevices, title: 'Tonton di Tv, Tablet, Mobile, dan Laptop' },
+  { icon: MdSubtitles, title: 'Subtitle Untuk Konten Pilihan' },
 ];
 
 const PLANS = [
@@ -26,25 +26,22 @@ const PLANS = [
     id: 'individual',
     name: 'Individual',
     price: 49900,
-    period: 'bln',
-    features: ['1 Akun', 'Kualitas HD', '1 Device'],
-    popular: false,
+    accounts: '1 Akun',
+    features: ['Tidak ada iklan', 'Kualitas 720p', 'Download konten pilihan'],
   },
   {
     id: 'berdua',
     name: 'Berdua',
     price: 73900,
-    period: 'bln',
-    features: ['2 Akun', 'Kualitas 4K', '2 Device'],
-    popular: true,
+    accounts: '2 Akun',
+    features: ['Tidak ada iklan', 'Kualitas 1080p', 'Download konten pilihan'],
   },
   {
     id: 'keluarga',
     name: 'Keluarga',
     price: 159900,
-    period: 'bln',
-    features: ['5 Akun', 'Kualitas 4K', '5 Device', 'Profil Anak'],
-    popular: false,
+    accounts: '5 Akun',
+    features: ['Tidak ada iklan', 'Kualitas 4K', 'Download konten pilihan'],
   },
 ];
 
@@ -62,88 +59,87 @@ const SubscriptionPage = () => {
     <div className="flex min-h-screen flex-col bg-[#181A1C] text-white">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-8 md:px-8">
-        <h1 className="mb-2 text-2xl font-bold md:text-3xl">
-          Ubah Premium
-        </h1>
-        <p className="mb-8 text-sm text-gray-400">
-          Nikmati semua keuntungan berlangganan Chill Premium.
-        </p>
-
+      <main className="flex-1">
         {/* Keunggulan */}
-        <section className="mb-10">
-          <h2 className="mb-4 text-lg font-bold">Kenapa Harus Berlangganan?</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {BENEFITS.map((benefit) => {
-              const Icon = benefit.icon;
-              return (
-                <div
-                  key={benefit.title}
-                  className="flex flex-col items-center gap-2 rounded-xl border border-gray-800 bg-[#22282A] p-4 text-center"
-                >
-                  <Icon className="h-8 w-8 text-primary-300" />
-                  <h3 className="text-xs font-bold">{benefit.title}</h3>
-                  <p className="text-[11px] leading-snug text-gray-400">
-                    {benefit.desc}
-                  </p>
-                </div>
-              );
-            })}
+        <section className="bg-[#181A1C] px-4 py-10 md:px-8 md:py-14">
+          <div className="mx-auto w-full max-w-[1200px]">
+            <h1 className="mb-10 text-center text-2xl font-bold text-white sm:mb-14 sm:text-3xl">
+              Kenapa Harus Berlangganan?
+            </h1>
+            <div className="mx-auto grid max-w-4xl grid-cols-2 items-start gap-x-6 gap-y-10 px-4 text-center sm:grid-cols-3">
+              {BENEFITS.map((benefit) => {
+                const Icon = benefit.icon;
+                return (
+                  <div
+                    key={benefit.title}
+                    className="flex flex-col items-center justify-center p-2 text-center"
+                  >
+                    <div className="mb-3 flex items-center justify-center text-3xl text-white sm:text-4xl">
+                      <Icon />
+                    </div>
+                    <p className="max-w-[180px] text-xs leading-snug font-medium text-zinc-200 sm:text-sm">
+                      {benefit.title}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
 
         {/* Pilihan Paket */}
-        <section>
-          <h2 className="mb-4 text-lg font-bold">Pilih Paket Langganan</h2>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {PLANS.map((plan) => (
-              <div
-                key={plan.id}
-                className={`relative flex flex-col rounded-2xl border p-6 ${
-                  plan.popular
-                    ? 'border-primary-300 bg-[#22282A] shadow-lg shadow-primary-300/10'
-                    : 'border-gray-800 bg-[#22282A]'
-                }`}
-              >
-                {plan.popular && (
-                  <span className="bg-primary-300 absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[10px] font-bold whitespace-nowrap text-white">
-                    PALING POPULER
-                  </span>
-                )}
-
-                <h3 className="text-lg font-bold">{plan.name}</h3>
-                <p className="mt-2 text-2xl font-extrabold">
-                  {formatRupiah(plan.price)}
-                  <span className="text-sm font-normal text-gray-400">
-                    /{plan.period}
-                  </span>
-                </p>
-
-                <ul className="mt-4 mb-6 flex-1 space-y-2">
-                  {plan.features.map((feature) => (
-                    <li
-                      key={feature}
-                      className="flex items-center gap-2 text-sm text-gray-300"
-                    >
-                      <MdCheck className="h-4 w-4 shrink-0 text-primary-300" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectPlan(plan)}
-                  className={`w-full rounded-full py-2.5 text-sm font-bold transition ${
-                    plan.popular
-                      ? 'bg-primary-300 hover:bg-primary-400 text-white'
-                      : 'border border-outline-border bg-extra-background hover:bg-white/10 text-white'
-                  }`}
+        <section className="bg-[#22282F] px-4 py-10 md:px-8 md:py-14">
+          <div className="mx-auto w-full max-w-[1200px]">
+            <h2 className="text-center text-xl font-bold text-white sm:text-2xl">
+              Pilih Paketmu
+            </h2>
+            <p className="mt-2 mb-10 text-center text-sm text-zinc-400">
+              Temukan paket sesuai kebutuhanmu!
+            </p>
+            <div className="mx-auto grid max-w-5xl grid-cols-1 gap-6 px-4 md:grid-cols-3">
+              {PLANS.map((plan) => (
+                <div
+                  key={plan.id}
+                  className="relative flex flex-col justify-between rounded-2xl border border-blue-400/20 bg-[#2563EB] p-6 text-white shadow-2xl sm:p-7"
                 >
-                  Langganan
-                </button>
-              </div>
-            ))}
+                  <div>
+                    <div className="mb-4 w-fit rounded-full bg-[#343B46] px-4 py-1.5 text-xs font-medium text-white">
+                      {plan.name}
+                    </div>
+
+                    <p className="text-xs font-medium text-blue-100">
+                      Mulai dari {formatRupiah(plan.price)}/bulan
+                    </p>
+                    <p className="mb-6 text-xs text-blue-200">{plan.accounts}</p>
+
+                    <ul className="space-y-2 border-t border-blue-400/30 pt-4">
+                      {plan.features.map((feature) => (
+                        <li
+                          key={feature}
+                          className="flex items-center gap-2 text-sm text-blue-50"
+                        >
+                          <MdCheck className="h-4 w-4 shrink-0 text-white" />
+                          {feature}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-6 border-t border-blue-400/30 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPlan(plan)}
+                      className="w-full cursor-pointer rounded-full bg-white py-2.5 text-sm font-bold text-[#2563EB] shadow-md transition-all hover:bg-blue-50"
+                    >
+                      Langganan
+                    </button>
+                    <p className="mt-2 text-center text-[10px] text-blue-100">
+                      Syarat dan Ketentuan Berlaku
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       </main>

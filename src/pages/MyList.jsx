@@ -1,63 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
 import Footer from '../components/layout/Footer';
 import Navbar from '../components/layout/Navbar';
 import MovieCard from '../components/movie/MovieCard';
-import { fetchMyListAPI, removeFromMyListAPI } from '../services/api';
-import { getUserWatchlist, toggleUserWatchlist } from '../utils/watchlist';
-
-const getContentId = (item) =>
-  item?.contentId ?? item?.content?.id ?? item?.movie?.id ?? item?.id;
+import { fetchWatchlist, removeWatchlist, syncWatchlistLocal } from '../store/movieSlice';
+import { getContentId, isSameMovie } from '../utils/movie';
 
 const getMovieFromItem = (item) => item?.content || item?.movie || item;
 
+const normalizeListMovie = (item) => {
+  const movie = getMovieFromItem(item);
+  if (!movie) return null;
+  return { ...movie, id: getContentId(item) ?? movie.id };
+};
+
 const MyList = () => {
-  const [items, setItems] = useState([]);
-  const [watchlist, setWatchlist] = useState(() => getUserWatchlist());
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const dispatch = useDispatch();
+  const { myList, isLoadingWatchlist, watchlistError } = useSelector((state) => state.movie);
 
-  // GET /my-list saat komponen mount
   useEffect(() => {
-    let cancelled = false;
+    dispatch(fetchWatchlist());
+  }, [dispatch]);
 
-    const loadMyList = async () => {
-      try {
-        const data = await fetchMyListAPI();
-        if (!cancelled) setItems(Array.isArray(data) ? data : []);
-      } catch (err) {
-        if (!cancelled) setError(err);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    loadMyList();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // DELETE /my-list/:id saat user menekan tombol hapus
   const handleRemoveFromList = async (movie) => {
-    const listItem = items.find((item) => getContentId(item) === movie.id);
+    const listItem = myList.find((item) => isSameMovie(item, movie));
 
     try {
       if (listItem) {
-        await removeFromMyListAPI(listItem.id);
-        setItems((prev) => prev.filter((item) => item.id !== listItem.id));
+        await dispatch(removeWatchlist(listItem.id)).unwrap();
       }
-
-      // Sinkronkan watchlist lokal hanya jika film memang sedang tersimpan
-      const isInLocalWatchlist = watchlist.some((item) => item.id === movie.id);
-      if (isInLocalWatchlist) {
-        setWatchlist(toggleUserWatchlist(movie));
-      }
+      dispatch(syncWatchlistLocal({ movie, exists: false }));
     } catch (err) {
       console.error('[MyList] DELETE gagal:', err);
     }
   };
 
-  const movies = items.map(getMovieFromItem).filter(Boolean);
+  const movies = myList.map(normalizeListMovie).filter(Boolean);
 
   return (
     <div className="flex min-h-screen flex-col justify-between gap-10">
@@ -65,11 +43,11 @@ const MyList = () => {
       <div className="flex flex-col gap-4 px-4 md:gap-8 md:px-20">
         <h1 className="text-2xl font-bold md:text-4xl">Daftar Saya</h1>
 
-        {isLoading ? (
+        {isLoadingWatchlist ? (
           <div className="py-20 text-center text-gray-400">
             Memuat data...
           </div>
-        ) : error ? (
+        ) : watchlistError ? (
           <div className="py-20 text-center text-red-400">
             Gagal memuat daftar tontonan. Silakan coba lagi nanti.
           </div>
@@ -78,14 +56,15 @@ const MyList = () => {
             Daftar tontonan Anda masih kosong.
           </div>
         ) : (
-          <div className="flex flex-wrap justify-start gap-2.5 sm:gap-4 xl:gap-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {movies.map((movie) => (
               <MovieCard
-                key={movie.id}
+                key={`${movie.media_type || movie.type}-${movie.id}`}
                 movie={movie}
                 variant="portrait"
                 popup={true}
-                watchlist={watchlist}
+                className="!w-full"
+                watchlist={movies}
                 onToggleWatchlist={handleRemoveFromList}
               />
             ))}

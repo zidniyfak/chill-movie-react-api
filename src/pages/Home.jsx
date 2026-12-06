@@ -1,100 +1,79 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
 import Navbar from '../components/layout/Navbar';
 import HeroBanner from '../components/home/HeroBanner';
 import MovieRow from '../components/movie/MovieRow';
 import Footer from '../components/layout/Footer';
-import { useWatchlist } from '../hooks/useWatchlist';
 import {
-  fetchContentsAPI,
-  fetchMyListAPI,
-  addToMyListAPI,
-  removeFromMyListAPI,
-  updateContentAPI,
-} from '../services/api';
-
-const getContentId = (item) =>
-  item?.contentId ?? item?.content?.id ?? item?.movie?.id ?? item?.id;
+  fetchHomeData,
+  fetchWatchlist,
+  addWatchlist,
+  removeWatchlist,
+  syncWatchlistLocal,
+  fetchUserProfile,
+} from '../store/movieSlice';
+import { getCurrentUser } from '../utils/watchlist';
+import { isSameMovie } from '../utils/movie';
 
 const Home = () => {
-  const [movies, setMovies] = useState([]);
-  const [myList, setMyList] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const { watchlist, toggleWatchlist } = useWatchlist();
+  const dispatch = useDispatch();
+  const {
+    trending,
+    trendingMovies,
+    topMovies,
+    newReleases,
+    myList,
+    isLoadingHome,
+    isLoadingWatchlist,
+    error,
+    watchlistError,
+  } = useSelector((state) => state.movie);
 
   useEffect(() => {
-    let cancelled = false;
-
-    const loadData = async () => {
-      try {
-        const [contents, list] = await Promise.all([
-          fetchContentsAPI(),
-          fetchMyListAPI(),
-        ]);
-        if (cancelled) return;
-        setMovies(Array.isArray(contents) ? contents : []);
-        setMyList(Array.isArray(list) ? list : []);
-      } catch (err) {
-        if (!cancelled) setError(err);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    loadData();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    dispatch(fetchHomeData());
+    dispatch(fetchWatchlist());
+    const currentUser = getCurrentUser();
+    if (currentUser?.id) {
+      dispatch(fetchUserProfile(currentUser.id));
+    }
+  }, [dispatch]);
 
   const handleToggleWatchlist = async (movie) => {
-    const isInWatchlist = watchlist.some((item) => item.id === movie.id);
+    const isInWatchlist = myList.some((item) => isSameMovie(item, movie));
 
     try {
       if (isInWatchlist) {
-        // DELETE /my-list/:id
-        const listItem = myList.find(
-          (item) => getContentId(item) === movie.id,
-        );
+        const listItem = myList.find((item) => isSameMovie(item, movie));
         if (listItem) {
-          await removeFromMyListAPI(listItem.id);
-          setMyList((prev) => prev.filter((item) => item.id !== listItem.id));
+          await dispatch(removeWatchlist(listItem.id)).unwrap();
         }
-
-        updateContentAPI(movie.id, { ...movie, isWatchlist: false }).catch(
-          (err) => console.error('[Home] UPDATE gagal:', err),
-        );
+        dispatch(syncWatchlistLocal({ movie, exists: false }));
       } else {
-        const created = await addToMyListAPI({
-          ...movie,
-          contentId: movie.id,
-        });
-        setMyList((prev) => [...prev, created]);
-
-        updateContentAPI(movie.id, { ...movie, isWatchlist: true }).catch(
-          (err) => console.error('[Home] UPDATE gagal:', err),
-        );
+        await dispatch(addWatchlist(movie)).unwrap();
+        dispatch(syncWatchlistLocal({ movie, exists: true }));
       }
-      toggleWatchlist(movie);
     } catch (err) {
       console.error('[Home] Watchlist API error:', err);
     }
   };
 
-  const trendingMovie = movies.filter((movie) => movie.isTrending);
-  const top10Movie = [...movies]
-    .sort((a, b) => (b.rating || 0) - (a.rating || 0))
-    .slice(0, 10);
-  const continueWatching = movies.filter((movie) => movie.isContinueWatching);
-  const newRelease = movies.filter((movie) => movie.isNewRelease);
+  const trendingMovie =
+    trendingMovies.length > 0
+      ? trendingMovies
+      : trending.filter((m) => m.type !== 'series' && m.media_type !== 'tv');
+  const top10Movie = topMovies.length > 0 ? topMovies : trendingMovie;
+  const continueWatching = trendingMovie.filter((movie) => movie.isContinueWatching);
+  const newRelease = newReleases.length > 0 ? newReleases : trendingMovie;
 
-  // Pilih film untuk banner: prioritas trending, jika tidak ada pakai film pertama
   const featuredMovie =
-    trendingMovie.length > 0 ? trendingMovie[0] : movies[0] || null;
+    trendingMovie.length > 0 ? trendingMovie[0] : topMovies[0] || null;
 
   const continueWatchingMovies =
-    continueWatching.length > 0 ? continueWatching : movies;
-  const newReleaseMovies = newRelease.length > 0 ? newRelease : movies;
+    continueWatching.length > 0 ? continueWatching : trendingMovie;
+  const newReleaseMovies = newRelease.length > 0 ? newRelease : trendingMovie;
+
+  const isLoading = isLoadingHome || isLoadingWatchlist;
+  const hasError = error || watchlistError;
 
   return (
     <div className="min-h-screen">
@@ -102,10 +81,22 @@ const Home = () => {
       <div className="flex flex-col gap-5">
         <HeroBanner movie={featuredMovie} />
         {isLoading ? (
-          <p className="px-5 py-10 text-center text-gray-400 md:px-20">
-            Memuat data...
-          </p>
-        ) : error ? (
+          <div className="flex flex-col gap-5">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="px-5 md:px-20">
+                <div className="mb-3 h-6 w-48 animate-pulse rounded bg-gray-800" />
+                <div className="flex gap-4 overflow-hidden">
+                  {[...Array(5)].map((_, j) => (
+                    <div
+                      key={j}
+                      className="h-40 w-28 shrink-0 animate-pulse rounded-lg bg-gray-800 sm:h-48 sm:w-32"
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : hasError ? (
           <p className="px-5 py-10 text-center text-red-400 md:px-20">
             Gagal memuat data dari server. Silakan coba lagi nanti.
           </p>
@@ -115,28 +106,28 @@ const Home = () => {
               title="Melanjutkan Tonton Film"
               movies={continueWatchingMovies}
               variant="landscape"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
             <MovieRow
               title="Top Rating Film dan Series Hari Ini"
               movies={top10Movie}
               variant="portrait"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
             <MovieRow
               title="Film Trending"
               movies={trendingMovie}
               variant="portrait"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
             <MovieRow
               title="Rilis Baru"
               movies={newReleaseMovies}
               variant="portrait"
-              watchlist={watchlist}
+              watchlist={myList}
               onToggleWatchlist={handleToggleWatchlist}
             />
           </>

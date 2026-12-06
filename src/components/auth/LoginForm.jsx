@@ -1,17 +1,23 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 
 import Button from '../common/Button';
 import Input from '../common/Input';
 import GoogleIcon from '../icons/GoogleIcon';
-import { safeGetJSON, safeSetJSON } from '../../utils/storage';
+import { loginUser } from '../../store/authSlice';
 
 const LoginForm = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const dispatch = useDispatch();
+  const { authLoading, authError } = useSelector((state) => state.auth);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+
+  const isSubmitting = loading || authLoading;
 
   const validateForm = () => {
     const newErrors = {};
@@ -27,36 +33,25 @@ const LoginForm = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
 
     setLoading(true);
+    setErrors({});
 
-    setTimeout(() => {
-      // 1. Ambil daftar user dari localStorage
-      const usersList = safeGetJSON('users_list', []) || [];
-
-      // 2. Cari user yang cocok berdasarkan username (case-insensitive) dan password
-      const foundUser = usersList.find(
-        (u) =>
-          (u.username || '').toLowerCase() === username.trim().toLowerCase() &&
-          u.password === password,
-      );
-
-      if (foundUser) {
-        // 3. Simpan data user yang cocok ke current_user
-        safeSetJSON('current_user', foundUser);
-        setLoading(false);
-        navigate('/');
-      } else {
-        setLoading(false);
-        setErrors({
-          username: 'Username atau kata sandi salah',
-          password: 'Username atau kata sandi salah',
-        });
-      }
-    }, 800);
+    try {
+      await dispatch(loginUser({ email: username, password })).unwrap();
+      const redirectTo = location.state?.from?.pathname || '/';
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setErrors({
+        username: err || 'Email atau password salah',
+        password: err || 'Email atau password salah',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -74,6 +69,9 @@ const LoginForm = () => {
           onChange={(e) => setUsername(e.target.value)}
           required
         />
+        {authError && !errors.username && (
+          <span className="text-error-default pl-1 text-xs">{authError}</span>
+        )}
         {errors.username && (
           <span className="text-error-default pl-1 text-xs">
             {errors.username}
@@ -123,8 +121,8 @@ const LoginForm = () => {
       </div>
 
       <div className="mt-2 flex flex-col items-center gap-2 lg:gap-3">
-        <Button type="submit" variant="outline" isFullWidth disabled={loading}>
-          {loading ? 'Memproses...' : 'Masuk'}
+        <Button type="submit" variant="outline" isFullWidth disabled={isSubmitting}>
+          {isSubmitting ? 'Memproses...' : 'Masuk'}
         </Button>
 
         <div className="text-text-light-secondary my-1 text-xs lg:text-sm">
